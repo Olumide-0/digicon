@@ -6,10 +6,19 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:migrate": "node --env-file=.env.local scripts/db-migrate.mjs",
+    "db:import-users": "node --env-file=.env.local scripts/db-import-users.mjs",
+    "db:import-catalog": "node --env-file=.env.local scripts/db-import-catalog.mjs",
+    "db:import-orders": "node --env-file=.env.local scripts/db-import-orders.mjs",
+    "db:import-team": "node --env-file=.env.local scripts/db-import-team.mjs",
+    "db:import-messages": "node --env-file=.env.local scripts/db-import-messages.mjs",
+    "make-admin": "node --env-file=.env.local scripts/make-admin.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
+    "nodemailer": "^6.10.1",
+    "pg": "^8.16.3",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

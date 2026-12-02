@@ -7,7 +7,7 @@ export async function GET(_request, { params }) {
   if (!(await getAdmin())) return new Response("Not found", { status: 404 });
   const { id } = await params;
   const user = await findUserById(id);
-  const data = user?.avatar && (await readAvatar(user.id, user.avatar.ext));
+  const data = user?.avatar && (await readAvatar(user.id, user.avatar));
   if (!data) return new Response("Not found", { status: 404 });
   return new Response(data, {
     headers: {

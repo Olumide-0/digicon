@@ -1,21 +1,26 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "../auth/session";
 import { findUserById } from "../auth/users";
 import { validateDelivery } from "./validate";
 import { computeTotals, resolveLines } from "./pricing";
-import { getProducts } from "@/lib/catalog/store";
-import { saveOrder } from "./orders";
+import { getProducts, takeStockForOrder } from "@/lib/catalog/store";
+import { claimStock, findOrder, saveOrder } from "./orders";
+import { startPayment } from "./payments";
+import { paystackEnabled } from "@/lib/payments/paystack";
 
 const field = (formData, name) => String(formData.get(name) ?? "");
 
-// "Pay Now": re-checks everything on the server, prices the cart from the catalogue,
-// saves the order as "awaiting payment" and sends the customer to its confirmation page.
+// "Pay Now": re-checks everything on the server, prices the cart from the catalogue, saves the order
+// (status "pending", payment "pending") and sends the customer to Paystack to pay — or, if Paystack
+// isn't set up, straight to the order's page.
 export async function placeOrder(_prev, formData) {
   const session = await getSession();
   const user = session && (await findUserById(session.userId));
   if (!user) redirect("/signin?next=/checkout");
+  if (user.customerStatus === "inactive") return { errors: { form: "This account has been deactivated, so it can't place orders. Please contact us." } };
 
   const values = Object.fromEntries(
     ["country", "firstName", "lastName", "phone", "company", "address", "city", "state", "shipping"].map((k) => [k, field(formData, k).trim()])
@@ -40,7 +45,8 @@ export async function placeOrder(_prev, formData) {
   const order = await saveOrder({
     userId: user.id,
     email: user.email,
-    status: "awaiting_payment",
+    status: "pending",
+    paymentStatus: "pending",
     items: lines.map(({ id, name, spec, color, unitPrice, qty, lineTotal }) => ({ id, name, spec, color, unitPrice, qty, lineTotal })),
     delivery: values,
     subtotal: totals.subtotal,
@@ -50,5 +56,34 @@ export async function placeOrder(_prev, formData) {
     total: totals.total,
   });
 
+  // Online payment: units leave stock once Paystack confirms the payment (see payments.js).
+  if (paystackEnabled()) {
+    const pay = await startPayment(order, await requestOrigin());
+    redirect(pay.url ?? `/order/${order.id}?payment=error`);
+  }
+
+  // No payment service set up: the order is saved unpaid and its units leave stock straight away.
+  if (await claimStock(order.id)) await takeStockForOrder(lines, order.id);
   redirect(`/order/${order.id}`);
+}
+
+// "Pay now" / "Try again" on the order page, for an order that isn't paid yet.
+export async function payOrderAction(_prev, formData) {
+  const session = await getSession();
+  const orderId = field(formData, "orderId");
+  if (!session) redirect(`/signin?next=/order/${encodeURIComponent(orderId)}`);
+  const order = await findOrder(orderId);
+  if (!order || order.userId !== session.userId) return { error: "We couldn't find that order." };
+  if (!paystackEnabled()) return { error: "Online payment isn't available right now. Please contact us." };
+  const pay = await startPayment(order, await requestOrigin());
+  if (pay.error) return { error: pay.error };
+  redirect(pay.url);
+}
+
+// The address the customer is using, so Paystack sends them back to the same place (still signed in).
+async function requestOrigin() {
+  const h = await headers();
+  const host = h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") || /^\d+\.\d+\.\d+\.\d+/.test(host ?? "") ? "http" : "https");
+  return host ? `${proto}://${host}` : null;
 }

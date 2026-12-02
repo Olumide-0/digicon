@@ -1,5 +1,6 @@
 import Link from "next/link";
 import OrderViewSwitch from "./OrderViewSwitch";
+import { ORDER_STATUSES } from "@/lib/checkout/orderStatus";
 
 // Order tab of the account page: side panel (Delivered / Pending), empty state, order table
 // and page numbers — as in the design. Server component; pages are plain links.
@@ -8,15 +9,9 @@ const PAGE_SIZE = 4;
 const INTRO = "Manage your details, orders, and preferences all in one place. It's your hub for staying in control.";
 
 // Which list an order belongs to. Only "delivered" counts as delivered; everything else
-// (awaiting payment, paid, processing, shipped…) is still pending.
+// (pending, processing, shipping, cancelled) shows under Pending.
 export const isDelivered = (o) => o.status === "delivered";
-const STATUS_LABEL = {
-  awaiting_payment: "Awaiting payment",
-  paid: "Paid",
-  processing: "Processing",
-  shipped: "On its way",
-  delivered: "Delivered",
-};
+const STATUS_LABEL = Object.fromEntries(Object.entries(ORDER_STATUSES).map(([k, v]) => [k, v.customer]));
 
 const naira = (n) => `₦ ${n.toLocaleString("en-NG")}`;
 const dateLabel = (iso) => {

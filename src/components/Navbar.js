@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import MegaMenu from "./MegaMenu";
+import SearchBox from "./SearchBox";
 import { AdminReturnBar } from "./admin/adminReturn";
 import { useCart } from "./cart/CartProvider";
 import { itemHref } from "@/data/categories";
@@ -18,30 +19,6 @@ import {
   SearchIcon,
   UserIcon,
 } from "./icons";
-
-function SearchBar({ id, className = "" }) {
-  return (
-    <form action="/search" role="search" className={`flex items-center gap-2 ${className}`}>
-      <label htmlFor={id} className="sr-only">
-        Search products, brands and categories
-      </label>
-      <input
-        id={id}
-        name="q"
-        type="search"
-        placeholder="search products, brands and categories"
-        className="h-10 w-full min-w-0 rounded-md border border-white/80 bg-transparent px-5 text-sm text-white placeholder:text-white/50 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/30"
-      />
-      <button
-        type="submit"
-        aria-label="Search"
-        className="grid h-10 w-14 shrink-0 place-items-center rounded-full bg-brand text-ink transition hover:bg-brand-hover"
-      >
-        <SearchIcon />
-      </button>
-    </form>
-  );
-}
 
 function CartBadge() {
   const { count } = useCart();
@@ -96,7 +73,7 @@ function MobileMenu({ onClose, account, categories }) {
       </div>
 
       <div className="px-4 pt-6 pb-6 sm:px-8">
-        <SearchBar id="mobile-search" />
+        <SearchBox id="mobile-search" onNavigate={onClose} />
 
         <div className="mt-6">
           {categories.map((c) => (
@@ -227,7 +204,7 @@ export default function Navbar({ categories = [] }) {
           DIGICON
         </Link>
 
-        <SearchBar id="site-search" className="hidden w-full max-w-xl flex-1 md:flex lg:ml-16 xl:ml-24" />
+        <SearchBox id="site-search" className="hidden w-full max-w-xl flex-1 md:block lg:ml-16 xl:ml-24" />
 
         <ul className="ml-auto hidden items-center gap-6 lg:flex">
           <li>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { contact, footerLinks, socials } from "@/data/footer";
+import { emailsLive } from "@/data/contact";
 import NewsletterForm from "./NewsletterForm";
 import {
   InstagramIcon,
@@ -56,7 +57,9 @@ export default function Footer() {
                 </li>
                 <li>
                   <a
-                    href={`mailto:${contact.email}`}
+                    // No email domain yet: the address takes visitors to the Contact form instead.
+                    href={emailsLive ? `mailto:${contact.email}` : "/contact#get-in-touch"}
+                    title={emailsLive ? undefined : "Send us a message using our contact form"}
                     className="flex items-center gap-3 transition hover:text-brand"
                   >
                     <MailIcon className="size-5 shrink-0 text-brand" />

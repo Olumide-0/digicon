@@ -6,6 +6,6 @@ import ProductForm from "@/components/admin/ProductForm";
 export const metadata = { title: "Add New Product" };
 
 export default async function AddProductPage() {
-  await requireAdmin("products");
+  await requireAdmin("products.create");
   return <ProductForm tree={await getCategoryTree()} presets={colourPresets()} />;
 }

@@ -72,6 +72,13 @@ export default async function ProductPage({ params }) {
 
   return (
     <div className="bg-white px-4 pt-6 pb-16 text-ink sm:px-8 sm:pt-10 lg:px-12 xl:px-16">
+      {/* Only admins can open a draft, so only they ever see this. */}
+      {product.status === "draft" && (
+        <p role="status" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <b>Draft preview:</b> only admins can see this page. Customers get “page not found” until you publish it from
+          Products Mgt.
+        </p>
+      )}
       <nav aria-label="Breadcrumb">
         <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] sm:gap-x-3 sm:text-xs">
           {[{ label: "Home", href: "/" }, ...trail].map((c) => (

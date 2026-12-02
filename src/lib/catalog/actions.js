@@ -1,16 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { adminWith } from "@/lib/admin/auth";
+import { adminWith, can, getAdmin } from "@/lib/admin/auth";
 import { createProduct, deleteProducts, duplicateProducts, listAllProducts, listRecords, setProductStatus, updateProduct } from "./store";
 import { productInfo } from "./info";
 import { getCategoryTree } from "./categories";
 import { saveProductImage } from "./images";
 import { validateProduct } from "./productInput";
 
-// Admin product actions. Each one re-checks that the caller is a signed-in admin.
-async function guard(ids) {
-  if (!(await adminWith("products"))) return { error: "Please sign in again." };
+const NOPE = "You don't have permission to do this. Ask a Super Admin.";
+
+// Admin product actions. Each one re-checks the caller's permission on the server.
+async function guard(ids, permission) {
+  if (!(await adminWith(permission))) return { error: NOPE };
   const known = new Set((await listAllProducts()).map((p) => p.id));
   const list = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === "string" && known.has(id)))];
   if (!list.length) return { error: "Select at least one product." };
@@ -20,7 +22,7 @@ async function guard(ids) {
 const refresh = () => revalidatePath("/admin", "layout");
 
 export async function duplicateProductsAction(ids) {
-  const { list, error } = await guard(ids);
+  const { list, error } = await guard(ids, "products.create");
   if (error) return { error };
   const made = await duplicateProducts(list);
   refresh();
@@ -28,7 +30,7 @@ export async function duplicateProductsAction(ids) {
 }
 
 export async function deleteProductsAction(ids) {
-  const { list, error } = await guard(ids);
+  const { list, error } = await guard(ids, "products.delete");
   if (error) return { error };
   const n = await deleteProducts(list);
   refresh();
@@ -36,7 +38,7 @@ export async function deleteProductsAction(ids) {
 }
 
 export async function setProductStatusAction(ids, status) {
-  const { list, error } = await guard(ids);
+  const { list, error } = await guard(ids, "products.status");
   if (error) return { error };
   await setProductStatus(list, status);
   refresh();
@@ -46,12 +48,13 @@ export async function setProductStatusAction(ids, status) {
 // ── Add New Product ──────────────────────────────────────────────────────────
 // Photos upload one at a time as soon as they're chosen; the form keeps their URLs.
 export async function uploadProductImageAction(formData) {
-  if (!(await adminWith("products"))) return { error: "Please sign in again." };
+  const admin = await getAdmin();
+  if (!can(admin, "products.create") && !can(admin, "products.edit")) return { error: NOPE };
   return saveProductImage(formData.get("file"));
 }
 
 export async function createProductAction(input) {
-  if (!(await adminWith("products"))) return { errors: { form: "Please sign in again." }, step: 1 };
+  if (!(await adminWith("products.create"))) return { errors: { form: NOPE }, step: 1 };
   const [tree, records] = await Promise.all([getCategoryTree(), listRecords()]);
   const result = validateProduct(input ?? {}, tree, records);
   if (result.errors) return result;
@@ -63,7 +66,7 @@ export async function createProductAction(input) {
 // Edit Product. The edited colour replaces the product's main colour; any other colours
 // (sample products often have several) are kept as they were.
 export async function updateProductAction(id, input) {
-  if (!(await adminWith("products"))) return { errors: { form: "Please sign in again." }, step: 1 };
+  if (!(await adminWith("products.edit"))) return { errors: { form: NOPE }, step: 1 };
   const [tree, records, products] = await Promise.all([getCategoryTree(), listRecords(), listAllProducts()]);
   const current = records.find((r) => r.id === id);
   const product = products.find((p) => p.id === id);

@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireAdmin, can } from "@/lib/admin/auth";
 import { listAllProducts, LOW_STOCK } from "@/lib/catalog/store";
 import { countCategories, getCategoryTree } from "@/lib/catalog/categories";
 import { CreateCategoryButton } from "@/components/admin/CategoryWizard";
@@ -59,7 +59,7 @@ function monthNote(items) {
 const pick = (v, allowed) => (typeof v === "string" && allowed.includes(v) ? v : "");
 
 export default async function ProductManagement({ searchParams }) {
-  await requireAdmin("products");
+  const admin = await requireAdmin("products");
   const params = await searchParams;
   const [all, tree] = await Promise.all([listAllProducts(), getCategoryTree()]);
   if (all.length === 0) return <NoProducts tree={tree} />;
@@ -124,6 +124,7 @@ export default async function ProductManagement({ searchParams }) {
       stats={stats}
       filters={filters}
       categoryTree={tree}
+      may={{ create: can(admin, "products.create"), edit: can(admin, "products.edit"), status: can(admin, "products.status"), delete: can(admin, "products.delete") }}
       notice={added ? `“${added.name}” ${added.status === "active" ? "is now live in the shop" : "was saved as a hidden draft"}.` : params.deleted ? "Product deleted." : null}
       page={page}
       pages={pages}

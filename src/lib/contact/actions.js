@@ -1,31 +1,13 @@
 "use server";
 
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { sendEmail } from "../email";
-import { contactEmails } from "@/data/contact";
+import { query } from "@/lib/db";
+import { sendContactNotification } from "../email";
 import { validateContact } from "./validate";
-
-const MESSAGES_FILE = path.join(process.cwd(), ".data", "messages.json");
-
-// ⚠️ DEVELOPMENT STORE: messages are saved to .data/messages.json on this machine so none are
-// lost while no email service is connected. Before launch, send them to a real inbox / help desk
-// (see sendEmail in src/lib/email.js) and replace saveMessage with your database.
-async function saveMessage(message) {
-  let all = [];
-  try {
-    all = JSON.parse(await readFile(MESSAGES_FILE, "utf8"));
-  } catch (err) {
-    if (err.code !== "ENOENT") throw err;
-  }
-  all.push({ id: randomUUID(), createdAt: new Date().toISOString(), ...message });
-  await mkdir(path.dirname(MESSAGES_FILE), { recursive: true });
-  await writeFile(MESSAGES_FILE, JSON.stringify(all, null, 2));
-}
 
 const field = (formData, name) => String(formData.get(name) ?? "");
 
+// "Contact us" form: every message is saved in the contact_messages table (so none are lost), then
+// forwarded to the shop's inbox with Reply-To set to the visitor.
 export async function sendContactMessage(_prev, formData) {
   // Hidden "website" field: real visitors never fill it in, bots usually do.
   if (field(formData, "website")) return { sent: true };
@@ -34,11 +16,7 @@ export async function sendContactMessage(_prev, formData) {
   const errors = validateContact(values);
   if (Object.keys(errors).length) return { errors, values };
 
-  await saveMessage(values);
-  await sendEmail({
-    to: contactEmails.manager,
-    subject: `New contact message from ${values.name}`,
-    text: `From: ${values.name} <${values.email}>\n\n${values.message}`,
-  });
+  const [saved] = await query("INSERT INTO contact_messages (name, email, message) VALUES ($1, $2, $3) RETURNING id", [values.name, values.email, values.message]);
+  if (await sendContactNotification(values)) await query("UPDATE contact_messages SET emailed = true WHERE id = $1", [saved.id]);
   return { sent: true };
 }

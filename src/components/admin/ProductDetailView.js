@@ -98,7 +98,7 @@ function SpecTable({ specs }) {
 }
 
 // Admin "Product Information" page. product: plain data prepared by the server page.
-export default function ProductDetailView({ product, notice }) {
+export default function ProductDetailView({ product, notice, may }) {
   const router = useRouter();
   const [main, setMain] = useState(0);
   const [tab, setTab] = useState("description");
@@ -157,18 +157,24 @@ export default function ProductDetailView({ product, notice }) {
           </span>
         </nav>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/admin/products/${product.id}/edit`} className={btn}>
-            <Icon d={icons.edit} />
-            Edit Product
-          </Link>
-          <button type="button" onClick={duplicate} disabled={pending} className={btn}>
-            <Icon d={icons.copy} />
-            Duplicate Product
-          </button>
-          <button type="button" onClick={() => setConfirm(true)} disabled={pending} className={btn}>
-            <Icon d={icons.trash} />
-            Delete Product
-          </button>
+          {may.edit && (
+            <Link href={`/admin/products/${product.id}/edit`} className={btn}>
+              <Icon d={icons.edit} />
+              Edit Product
+            </Link>
+          )}
+          {may.create && (
+            <button type="button" onClick={duplicate} disabled={pending} className={btn}>
+              <Icon d={icons.copy} />
+              Duplicate Product
+            </button>
+          )}
+          {may.delete && (
+            <button type="button" onClick={() => setConfirm(true)} disabled={pending} className={btn}>
+              <Icon d={icons.trash} />
+              Delete Product
+            </button>
+          )}
         </div>
       </div>
 

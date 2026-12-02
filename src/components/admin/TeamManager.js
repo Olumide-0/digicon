@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import SelectField from "@/components/ui/SelectField";
-import { PERMISSIONS } from "@/lib/team/permissions";
+import RolesTable, { RoleModal } from "./RolesPanel";
+import useFloatingMenu from "./useFloatingMenu";
 import {
   cancelInviteAction,
   changeInviteRoleAction,
@@ -350,27 +351,29 @@ const STATUS = {
   expired: ["Invite expired", "text-neutral-500"],
 };
 
-function RowMenu({ row, onPick }) {
-  const [open, setOpen] = useState(false);
-  const ref = useOutside(open, () => setOpen(false));
+function RowMenu({ row, onPick, may }) {
+  const { open, setOpen, toggle, ref, style } = useFloatingMenu();
   const item = "block w-full px-4 py-2 text-left text-xs transition hover:bg-neutral-100";
-  const items =
+  // Admins (not Super Admins) can't change Super Admins.
+  const touchable = may.isSuper || row.roleId !== "super-admin";
+  const items = (
     row.kind === "invite"
       ? [
-          ["link", "Get a new invite link"],
-          ["role", "Change role"],
-          ["cancel", "Cancel invitation", true],
+          may.invite && ["link", "Get a new invite link"],
+          may.invite && touchable && ["role", "Change role"],
+          may.invite && ["cancel", "Cancel invitation", true],
         ]
-      : row.isMe
-        ? [["role", "Change my role"]]
-        : [
-            ["role", "Change role"],
-            row.status === "active" ? ["deactivate", "Deactivate (turn off access)"] : ["activate", "Activate"],
-            ["remove", "Remove from team", true],
-          ];
+      : [
+          ["view", row.isMe ? "View my details" : "View details & permissions"],
+          row.isMe ? may.edit && may.isSuper && ["role", "Change my role"] : may.edit && touchable && ["role", "Change role"],
+          !row.isMe && may.edit && touchable && (row.status === "active" ? ["deactivate", "Deactivate (turn off access)"] : ["activate", "Activate"]),
+          !row.isMe && may.remove && touchable && ["remove", "Remove from team", true],
+        ]
+  ).filter(Boolean);
+  if (!items.length) return null;
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-label={`Actions for ${row.name !== "—" ? row.name : row.email}`} aria-expanded={open} aria-haspopup="menu" className="grid size-7 place-items-center rounded hover:bg-neutral-100">
+      <button type="button" onClick={toggle} aria-label={`Actions for ${row.name !== "—" ? row.name : row.email}`} aria-expanded={open} aria-haspopup="menu" className="grid size-7 place-items-center rounded hover:bg-neutral-100">
         <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden>
           <circle cx="12" cy="5" r="1.8" />
           <circle cx="12" cy="12" r="1.8" />
@@ -378,7 +381,7 @@ function RowMenu({ row, onPick }) {
         </svg>
       </button>
       {open && (
-        <div role="menu" className="absolute top-full right-0 z-20 mt-1 w-52 rounded-md border border-neutral-200 bg-white py-1.5 shadow-xl">
+        <div role="menu" style={style} className="fixed z-50 w-52 rounded-md border border-neutral-200 bg-white py-1.5 shadow-xl">
           {items.map(([key, label, danger]) => (
             <button
               key={key}
@@ -481,7 +484,8 @@ function PersonIcon() {
 }
 
 // Team Management: members + invitations table, roles list, and all their pop-ups.
-export default function TeamManager({ empty, view, rows, roles, stats, filters, page, pages, total, from, meId }) {
+// may: { invite, edit, remove, isSuper } — what the signed-in admin is allowed to do.
+export default function TeamManager({ empty, view, rows, roles, roleView, stats, filters, page, pages, total, from, meId, may }) {
   const router = useRouter();
   const [modal, setModal] = useState(null); // { type: "invite"|"changeRole"|"link"|"confirm", ... }
   const [selected, setSelected] = useState([]);
@@ -496,9 +500,12 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
 
   const buildHref = (change) => {
     const next = { view: view === "roles" ? "roles" : "", ...filters, page: page > 1 ? String(page) : "", ...change };
+    for (const k of Object.keys(next)) if (!next[k]) delete next[k];
     const qs = new URLSearchParams(Object.entries(next).filter(([, v]) => v));
     return `/admin/team${qs.size ? `?${qs}` : ""}`;
   };
+  // Only active roles can be given; only Super Admins can give Super Admin.
+  const grantableRoles = roles.filter((r) => r.active && (may.isSuper || r.id !== "super-admin"));
   const close = () => setModal(null);
   const done = (res) => {
     if (res?.error) setToast({ error: true, text: res.error });
@@ -516,12 +523,13 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
     });
 
   // Only members (not invitations, not yourself) can be ticked for bulk actions.
-  const selectable = rows.filter((r) => r.kind === "member" && r.id !== meId).map((r) => r.id);
+  const selectable = may.edit || may.remove ? rows.filter((r) => r.kind === "member" && r.id !== meId && (may.isSuper || r.roleId !== "super-admin")).map((r) => r.id) : [];
   const picked = selected.filter((id) => selectable.includes(id));
   const allOn = selectable.length > 0 && picked.length === selectable.length;
 
   const onPick = (key, row) => {
     const who = row.name !== "—" ? row.name : row.email;
+    if (key === "view") return router.push(`/admin/team/${row.id}`);
     if (key === "role") return setModal({ type: "changeRole", row });
     if (key === "link")
       return start(async () => {
@@ -540,11 +548,23 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
 
   const modals = (
     <>
-      {modal?.type === "invite" && <InviteModal roles={roles} onClose={close} onDone={() => router.refresh()} />}
+      {modal?.type === "newRole" && (
+        <RoleModal
+          role={null}
+          grantable={may.isSuper ? null : may.permissions}
+          onClose={close}
+          onSaved={(message) => {
+            setModal(null);
+            setToast({ text: message });
+            router.refresh();
+          }}
+        />
+      )}
+      {modal?.type === "invite" && <InviteModal roles={grantableRoles} onClose={close} onDone={() => router.refresh()} />}
       {modal?.type === "changeRole" && (
         <ChangeRoleModal
           row={modal.row}
-          roles={roles}
+          roles={grantableRoles}
           pending={pending}
           onClose={close}
           onSave={(roleId) => run(() => (modal.row.kind === "invite" ? changeInviteRoleAction(modal.row.id, roleId) : changeMemberRoleAction(modal.row.id, roleId)))}
@@ -575,10 +595,12 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
           </span>
           <h2 className="mt-7 text-2xl font-bold text-black sm:text-[1.75rem]">No Team Members Added Yet</h2>
           <p className="mt-5 max-w-[19rem] text-sm leading-relaxed text-neutral-600">Invite people to help run the store. Make them an Admin (products, orders and inventory) or a Super Admin (everything, including the team).</p>
-          <button type="button" onClick={() => setModal({ type: "invite" })} className={`${primary} mt-7`}>
-            <Plus />
-            Invite New Team Member
-          </button>
+          {may.invite && (
+            <button type="button" onClick={() => setModal({ type: "invite" })} className={`${primary} mt-7`}>
+              <Plus />
+              Invite New Team Member
+            </button>
+          )}
         </div>
         {modals}
       </>
@@ -588,10 +610,19 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
   return (
     <>
       <div className="flex min-h-16 flex-wrap items-center justify-end gap-2 border-b border-neutral-200 px-4 py-3 sm:px-6 lg:px-9">
-        <button type="button" onClick={() => setModal({ type: "invite" })} className={button}>
-          <Plus />
-          Invite New Team Member
-        </button>
+        {view === "roles"
+          ? may.edit && (
+              <button type="button" onClick={() => setModal({ type: "newRole" })} className={button}>
+                <Plus />
+                Add New Role
+              </button>
+            )
+          : may.invite && (
+              <button type="button" onClick={() => setModal({ type: "invite" })} className={button}>
+                <Plus />
+                Invite New Team Member
+              </button>
+            )}
       </div>
 
       <div className="px-4 pt-7 pb-12 sm:px-6 lg:px-9">
@@ -624,12 +655,17 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
                 {picked.length > 0 && (
                   <>
                     <span className="ml-1 text-xs text-neutral-600">{picked.length} selected:</span>
-                    <button type="button" disabled={pending} onClick={() => run(() => setMemberStatusAction(picked, "active"))} className={`${button} h-9 text-xs`}>
-                      Activate
-                    </button>
-                    <button type="button" disabled={pending} onClick={() => run(() => setMemberStatusAction(picked, "inactive"))} className={`${button} h-9 text-xs`}>
-                      Deactivate
-                    </button>
+                    {may.edit && (
+                      <>
+                        <button type="button" disabled={pending} onClick={() => run(() => setMemberStatusAction(picked, "active"))} className={`${button} h-9 text-xs`}>
+                          Activate
+                        </button>
+                        <button type="button" disabled={pending} onClick={() => run(() => setMemberStatusAction(picked, "inactive"))} className={`${button} h-9 text-xs`}>
+                          Deactivate
+                        </button>
+                      </>
+                    )}
+                    {may.remove && (
                     <button
                       type="button"
                       disabled={pending}
@@ -638,6 +674,7 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
                     >
                       Remove
                     </button>
+                    )}
                   </>
                 )}
               </div>
@@ -713,10 +750,16 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
                         return (
                           <tr key={`${r.kind}-${r.id}`} className={`border-b border-neutral-200 text-neutral-800 ${on ? "bg-brand/5" : ""}`}>
                             <td className="py-6 pl-5 text-neutral-700">
-                              {r.kind === "member" && r.id !== meId ? <Checkbox checked={on} onChange={() => setSelected(on ? picked.filter((x) => x !== r.id) : [...picked, r.id])} label={`Select ${r.name}`} /> : null}
+                              {selectable.includes(r.id) ? <Checkbox checked={on} onChange={() => setSelected(on ? picked.filter((x) => x !== r.id) : [...picked, r.id])} label={`Select ${r.name}`} /> : null}
                             </td>
                             <td className="truncate py-6 pr-3" title={r.name}>
-                              {r.name}
+                              {r.kind === "member" ? (
+                                <Link href={`/admin/team/${r.id}`} className="hover:text-brand hover:underline">
+                                  {r.name}
+                                </Link>
+                              ) : (
+                                r.name
+                              )}
                               {r.isMe && <span className="ml-1.5 rounded-full bg-neutral-200 px-1.5 py-0.5 text-[10px] text-neutral-700">You</span>}
                             </td>
                             <td className="truncate py-6 pr-3" title={r.role}>
@@ -731,7 +774,7 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
                               <span className="font-semibold text-ink">{r.lastLogin.day}</span> {r.lastLogin.time}
                             </td>
                             <td className="py-6 pr-3">
-                              <RowMenu row={r} onPick={onPick} />
+                              <RowMenu row={r} onPick={onPick} may={may} />
                             </td>
                           </tr>
                         );
@@ -744,35 +787,17 @@ export default function TeamManager({ empty, view, rows, roles, stats, filters, 
             </div>
           </>
         ) : (
-          <section aria-labelledby="roles-title" className="mt-10 sm:mt-14">
-            <h2 id="roles-title" className="sr-only">
-              All roles
-            </h2>
-            <div className="grid gap-4 md:grid-cols-2">
-              {roles.map((r) => (
-                <article key={r.id} className="flex flex-col rounded-lg border border-neutral-200 bg-white p-5 shadow-[0_1px_6px_rgba(0,0,0,0.04)]">
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-base font-semibold text-ink">{r.name}</h3>
-                  </div>
-                  <p className="mt-1.5 text-xs text-neutral-500">{r.description || "No description"}</p>
-                  <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Can manage">
-                    {PERMISSIONS.map((p) => (
-                      <li key={p.key} className={`rounded-full px-2.5 py-1 text-[11px] ${r.permissions.includes(p.key) ? "bg-black text-white" : "bg-neutral-100 text-neutral-400 line-through"}`}>
-                        {p.short}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-4 text-xs text-neutral-600">
-                    {r.members} {r.members === 1 ? "member" : "members"}
-                    {r.invites > 0 && ` · ${r.invites} invited`}
-                  </p>
-                  <Link href={`/admin/team?role=${r.id}`} className="mt-4 w-fit text-xs font-medium text-brand hover:underline">
-                    See who has this role →
-                  </Link>
-                </article>
-              ))}
-            </div>
-          </section>
+          <RolesTable
+            rows={roleView.rows}
+            total={total}
+            page={page}
+            pages={pages}
+            from={from}
+            filters={filters}
+            buildHref={buildHref}
+            may={may}
+            onToast={setToast}
+          />
         )}
       </div>
       {modals}

@@ -12,12 +12,13 @@ export const metadata = { title: "Dashboard" };
 
 const RECENT = 6;
 
+// Dashboard status badges (labels from the shared order statuses).
 const STATUS = {
-  awaiting_payment: ["Awaiting payment", "bg-neutral-200 text-ink"],
-  paid: ["Paid", "bg-sky-600 text-white"],
+  pending: ["Pending", "bg-neutral-200 text-ink"],
   processing: ["Processing", "bg-neutral-400 text-white"],
-  shipped: ["Shipped", "bg-brand text-white"],
+  shipping: ["Shipping", "bg-brand text-white"],
   delivered: ["Delivered", "bg-teal-700 text-white"],
+  cancelled: ["Cancelled", "bg-neutral-100 text-neutral-500"],
 };
 
 // "Good Morning" etc. in Nigerian time.
@@ -111,7 +112,7 @@ export default async function AdminDashboard({ searchParams }) {
             {label}
           </span>,
           naira(o.total),
-          <ViewMore key="v" href={`/order/${o.id}`} label={`View order ${o.id}`} />,
+          <ViewMore key="v" href={`/admin/orders/${o.id}`} label={`View order ${o.id}`} />,
         ];
       })}
     />
@@ -120,7 +121,7 @@ export default async function AdminDashboard({ searchParams }) {
   return (
     <CustomizableDashboard
       actions={
-        canProducts ? (
+        can(admin, "products.create") ? (
           <>
             <Link href="/admin/products/new" className={actionButton}>
               <PlusIcon />

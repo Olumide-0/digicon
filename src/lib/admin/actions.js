@@ -1,6 +1,5 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSession, deleteSession } from "@/lib/auth/session";
 import {
@@ -11,7 +10,7 @@ import {
   updateUser,
   verifyPassword,
 } from "@/lib/auth/users";
-import { sendPasswordResetEmail } from "@/lib/email";
+import { sendPasswordResetEmail, siteUrl } from "@/lib/email";
 import { getAdmin, isAdmin, isTeamMember } from "./auth";
 import { saveAvatar } from "./avatars";
 
@@ -59,12 +58,11 @@ export async function adminRequestPasswordReset(_prev, formData) {
   const user = await findUserByEmail(email);
   if (isAdmin(user)) {
     const token = await createPasswordResetToken(email);
-    const h = await headers();
-    const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-    const link = `${origin}/admin/reset-password?token=${token}`;
-    await sendPasswordResetEmail(user.email, user.firstName, link);
-    // No email service yet: show the link on the page while developing.
-    if (process.env.NODE_ENV !== "production" || process.env.SHOW_RESET_LINKS === "true") devLink = link;
+    // Always the site's own address (SITE_URL), never the request's Host header, which an attacker could fake.
+    const link = `${siteUrl()}/admin/reset-password?token=${token}`;
+    const emailed = await sendPasswordResetEmail(user.email, user.firstName, link);
+    // Email not set up (or it failed): show the link on the page while developing.
+    if (!emailed && (process.env.NODE_ENV !== "production" || process.env.SHOW_RESET_LINKS === "true")) devLink = link;
   }
   return { sent: true, email, devLink };
 }
@@ -104,7 +102,7 @@ export async function completeAdminProfile(_prev, formData) {
   if (!errors.firstName && !errors.lastName && file && typeof file === "object" && file.size > 0) {
     const saved = await saveAvatar(admin.id, file);
     if (saved.error) errors.avatar = saved.error;
-    else avatar = { ext: saved.ext, updatedAt: Date.now() };
+    else avatar = { ext: saved.ext, ...(saved.url && { url: saved.url }), updatedAt: Date.now() };
   }
   if (Object.keys(errors).length) return { errors, values };
 

@@ -144,17 +144,17 @@ export const categories = [
 // Images live in /public/images/categories/<image>.png (export from Figma, transparent bg).
 export const featuredCategories = [
   { name: "iPhone", image: "iphone", href: "/shop/iphone" },
-  { name: "Samsung", image: "samsung" },
+  { name: "Samsung", image: "samsung", href: "/categories/phones-and-tablets/top-brands/samsung" },
   { name: "Google Pixel", image: "google-pixel", href: "/shop/pixel" },
-  { name: "iPad", image: "ipad" },
-  { name: "Apple Watch", image: "apple-watch", href: "/shop/iphone/accessories" },
-  { name: "MacBook", image: "macbook" },
-  { name: "HP Laptops", image: "hp-laptops" },
-  { name: "Galaxy Buds", image: "galaxy-buds" },
-  { name: "AirPods", image: "airpods", href: "/shop/iphone/accessories" },
-  { name: "Apple Vision Pro", image: "apple-vision-pro" },
-  { name: "PlayStation", image: "playstation" },
-  { name: "Accessories", image: "accessories" },
+  { name: "iPad", image: "ipad", href: "/categories/phones-and-tablets/tablets/ipad" },
+  { name: "Apple Watch", image: "apple-watch", href: "/categories/phones-and-tablets/accessories/apple-watch" },
+  { name: "MacBook", image: "macbook", href: "/categories/computing/laptops/macbooks" },
+  { name: "HP Laptops", image: "hp-laptops", href: "/categories/computing/laptops/hp-elitebook" },
+  { name: "Galaxy Buds", image: "galaxy-buds", href: "/categories/phones-and-tablets/accessories/galaxy-buds" },
+  { name: "AirPods", image: "airpods", href: "/categories/phones-and-tablets/accessories/airpods" },
+  { name: "Apple Vision Pro", image: "apple-vision-pro", href: "/categories/phones-and-tablets/accessories/apple-vision-pro" },
+  { name: "PlayStation", image: "playstation", href: "/categories/gaming/playstation" },
+  { name: "Accessories", image: "accessories", href: "/categories/phones-and-tablets/accessories" },
 ];
 
 // Turns URL segments back into readable labels using the menu data,

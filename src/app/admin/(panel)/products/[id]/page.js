@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireAdmin, can } from "@/lib/admin/auth";
 import { getProduct } from "@/lib/catalog/store";
 import { productInfo } from "@/lib/catalog/info";
 import ProductDetailView from "@/components/admin/ProductDetailView";
@@ -14,7 +14,7 @@ const NOTICES = { saved: "Changes saved.", copied: "This is the copy (a draft). 
 
 // Admin → Product Management → Product Information.
 export default async function AdminProductPage({ params, searchParams }) {
-  await requireAdmin("products");
+  const admin = await requireAdmin("products");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const product = await getProduct(id, { includeDrafts: true });
   if (!product) notFound();
@@ -28,6 +28,7 @@ export default async function AdminProductPage({ params, searchParams }) {
   return (
     <ProductDetailView
       notice={NOTICES[sp.notice] ?? null}
+      may={{ create: can(admin, "products.create"), edit: can(admin, "products.edit"), delete: can(admin, "products.delete") }}
       product={{
         id: product.id,
         name: product.name,

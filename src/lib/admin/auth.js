@@ -6,7 +6,8 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { findUserById } from "@/lib/auth/users";
-import { findRole } from "@/lib/team/store";
+import { hasPermission, permissionsOf, roleOf } from "@/lib/team/permissions";
+import { listRoles } from "@/lib/team/store";
 
 // Part of the team at all (active or not).
 export const isTeamMember = (user) => user?.role === "admin";
@@ -19,18 +20,20 @@ export async function getAdmin() {
   if (!session) return null;
   const user = await findUserById(session.userId);
   if (!isAdmin(user)) return null;
-  const teamRole = await findRole(user.teamRoleId);
-  return { ...user, teamRole, permissions: teamRole.permissions };
+  const roles = await listRoles();
+  return { ...user, teamRole: roleOf(user.teamRoleId, roles), permissions: permissionsOf(user, roles) };
 }
 
-export const can = (admin, permission) => !permission || Boolean(admin?.permissions?.includes(permission));
+// permission: a section ("products": any permission in it) or one permission ("products.edit").
+export const can = (admin, permission) => Boolean(admin) && hasPermission(admin.permissions ?? [], permission);
 
-// Use at the top of every admin page. permission (optional): "products" | "orders" | "inventory" | "team".
+// Use at the top of every admin page. permission (optional): a section such as "products", or one
+// permission such as "products.edit".
 // Without that permission the admin is sent to the dashboard with a notice.
 export async function requireAdmin(permission) {
   const admin = await getAdmin();
   if (!admin) redirect("/admin/signin");
-  if (!can(admin, permission)) redirect(`/admin?denied=${permission}`);
+  if (!can(admin, permission)) redirect(`/admin?denied=${permission.split(".")[0]}`);
   return admin;
 }
 

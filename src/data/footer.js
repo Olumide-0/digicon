@@ -3,23 +3,23 @@ export const footerLinks = [
   {
     title: "Essentials",
     links: [
-      { label: "Explore", href: "/explore" },
-      { label: "Case studies", href: "/case-studies" },
-      { label: "Pricing", href: "/pricing" },
-      { label: "Blog", href: "/blog" },
+      { label: "Today's Deals", href: "/deals" },
+      { label: "My Orders", href: "/account" },
+      { label: "Contact us", href: "/contact" },
+      { label: "Search gadgets", href: "/search" },
     ],
   },
   {
     title: "Products",
     links: [
       { label: "Apple", href: "/shop/iphone" },
-      { label: "Android", href: "/categories/android" },
-      { label: "Laptops", href: "/categories/laptops" },
-      { label: "Smart watch", href: "/categories/smart-watch" },
-      { label: "Tablets", href: "/categories/tablets" },
-      { label: "Headphone", href: "/categories/headphones" },
+      { label: "Android", href: "/categories/phones-and-tablets/top-smartphones/android-phones" },
+      { label: "Laptops", href: "/categories/computing/laptops" },
+      { label: "Smart watch", href: "/search?q=watch" },
+      { label: "Tablets", href: "/categories/phones-and-tablets/tablets" },
+      { label: "Headphone", href: "/search?q=headphones" },
       { label: "Gaming", href: "/categories/gaming" },
-      { label: "Accessories", href: "/categories/accessories" },
+      { label: "Accessories", href: "/categories/phones-and-tablets/accessories" },
     ],
   },
 ];

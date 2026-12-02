@@ -18,7 +18,7 @@ const findByName = (list, name) => (name ? list?.find((c) => loose(c.name) === l
 const AUTO_GENERAL = ["Brand", "Warranty", "Size/Weight"]; // filled from their own fields
 
 export default async function EditProductPage({ params }) {
-  await requireAdmin("products");
+  await requireAdmin("products.edit");
   const { id } = await params;
   const [product, tree] = await Promise.all([getProduct(id, { includeDrafts: true }), getCategoryTree()]);
   if (!product) notFound();

@@ -1,7 +1,7 @@
 // Checks the "Add New Product" form on the server and turns it into a store record.
 // Never trust the browser: every field is re-validated here.
 import { slugify } from "@/data/categories";
-import { IMAGE_URL_RE } from "./images";
+import { isUploadedImageUrl } from "./images";
 
 export const LIMITS = {
   name: 120,
@@ -78,7 +78,7 @@ export function validateProduct(input, tree, existing, current = null) {
   else if (input.subSubcategoryId && !subsub) fail("subSubcategoryId", "Choose the sub-subcategory again", 1);
 
   const ownImages = new Set(current?.ownImages ?? []);
-  const images = Array.isArray(input.images) ? input.images.filter((u) => typeof u === "string" && (IMAGE_URL_RE.test(u) || ownImages.has(u))) : [];
+  const images = Array.isArray(input.images) ? input.images.filter((u) => typeof u === "string" && (isUploadedImageUrl(u) || ownImages.has(u))) : [];
   if (!images.length) fail("images", "Upload at least one photo of the product", 1);
   else if (images.length > LIMITS.images) fail("images", `Up to ${LIMITS.images} photos`, 1);
 

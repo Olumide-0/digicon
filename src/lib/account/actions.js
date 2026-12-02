@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getSession } from "../auth/session";
+import { currentSessionHash, getSession } from "../auth/session";
 import { findUserById, setPassword, updateUser, verifyPassword } from "../auth/users";
 import { countries } from "@/data/shipping";
 
@@ -85,6 +85,7 @@ export async function changePassword(_prev, fd) {
   if (confirm !== next) errors.confirmPassword = "Passwords don't match";
   if (Object.keys(errors).length) return { errors };
   if (!(await verifyPassword(current, user.passwordHash))) return { errors: { currentPassword: "That password isn't correct" } };
-  await setPassword(user.id, next);
+  // Signs this account out on every other device; this browser stays signed in.
+  await setPassword(user.id, next, { keepSessionHash: await currentSessionHash() });
   return done();
 }

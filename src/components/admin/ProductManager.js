@@ -8,6 +8,7 @@ import { PlusIcon } from "./AdminTable";
 import { CreateCategoryButton } from "./CategoryWizard";
 import { ShopLink } from "./adminReturn";
 import { PRODUCT_FILTERS as FILTERS } from "@/lib/catalog/filters";
+import useFloatingMenu from "./useFloatingMenu";
 
 const naira = (n) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 const LOW_STOCK = 10;
@@ -111,9 +112,8 @@ function FilterMenu({ filters, buildHref }) {
   );
 }
 
-function RowMenu({ product, onAction }) {
-  const [open, setOpen] = useState(false);
-  const ref = useOutside(open, () => setOpen(false));
+function RowMenu({ product, onAction, may }) {
+  const { open, setOpen, toggle, ref, style } = useFloatingMenu();
   const item = "block w-full px-4 py-2 text-left text-xs transition hover:bg-neutral-100";
   const run = (fn) => () => {
     setOpen(false);
@@ -121,7 +121,7 @@ function RowMenu({ product, onAction }) {
   };
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-label={`Actions for ${product.name}`} aria-expanded={open} aria-haspopup="menu" className="grid size-7 place-items-center rounded hover:bg-neutral-100">
+      <button type="button" onClick={toggle} aria-label={`Actions for ${product.name}`} aria-expanded={open} aria-haspopup="menu" className="grid size-7 place-items-center rounded hover:bg-neutral-100">
         <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden>
           <circle cx="12" cy="5" r="1.8" />
           <circle cx="12" cy="12" r="1.8" />
@@ -129,25 +129,33 @@ function RowMenu({ product, onAction }) {
         </svg>
       </button>
       {open && (
-        <div role="menu" className="absolute top-full right-0 z-20 mt-1 w-44 rounded-md border border-neutral-200 bg-white py-1.5 shadow-xl">
+        <div role="menu" style={style} className="fixed z-50 w-44 rounded-md border border-neutral-200 bg-white py-1.5 shadow-xl">
           <Link role="menuitem" href={`/admin/products/${product.id}`} className={item}>
             View details
           </Link>
-          <Link role="menuitem" href={`/admin/products/${product.id}/edit`} className={item}>
-            Edit
-          </Link>
+          {may.edit && (
+            <Link role="menuitem" href={`/admin/products/${product.id}/edit`} className={item}>
+              Edit
+            </Link>
+          )}
           <ShopLink role="menuitem" href={`/products/${product.id}`} className={item}>
             {product.status === "draft" ? "Preview" : "View in shop"}
           </ShopLink>
-          <button role="menuitem" type="button" onClick={run(() => onAction("status", [product.id], product.status === "draft" ? "active" : "draft"))} className={item}>
-            {product.status === "draft" ? "Publish" : "Move to drafts"}
-          </button>
-          <button role="menuitem" type="button" onClick={run(() => onAction("duplicate", [product.id]))} className={item}>
-            Duplicate
-          </button>
-          <button role="menuitem" type="button" onClick={run(() => onAction("delete", [product.id]))} className={`${item} text-red-600`}>
-            Delete
-          </button>
+          {may.status && (
+            <button role="menuitem" type="button" onClick={run(() => onAction("status", [product.id], product.status === "draft" ? "active" : "draft"))} className={item}>
+              {product.status === "draft" ? "Publish" : "Move to drafts"}
+            </button>
+          )}
+          {may.create && (
+            <button role="menuitem" type="button" onClick={run(() => onAction("duplicate", [product.id]))} className={item}>
+              Duplicate
+            </button>
+          )}
+          {may.delete && (
+            <button role="menuitem" type="button" onClick={run(() => onAction("delete", [product.id]))} className={`${item} text-red-600`}>
+              Delete
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -216,7 +224,8 @@ function Pages({ page, pages, total, from, to, buildHref }) {
 
 // Product Management list: toolbar, quick stats, filter + search, selectable table with row menus.
 // rows: the products on this page. filters: { q, category, stock, status }.
-export default function ProductManager({ rows, stats, filters, page, pages, total, from, categoryTree, notice }) {
+// may: { create, edit, status, delete } — the signed-in admin's product permissions.
+export default function ProductManager({ rows, stats, filters, page, pages, total, from, categoryTree, notice, may }) {
   const router = useRouter();
   const [selected, setSelected] = useState([]);
   const [confirm, setConfirm] = useState(null); // ids waiting for delete confirmation
@@ -270,14 +279,19 @@ export default function ProductManager({ rows, stats, filters, page, pages, tota
   return (
     <>
       <div className="flex min-h-16 flex-wrap items-center justify-end gap-2 border-b border-neutral-200 px-4 py-3 sm:px-6 lg:px-9">
-        <CreateCategoryButton tree={categoryTree} className={button}>
-          <PlusIcon />
-          Create New Category
-        </CreateCategoryButton>
-        <Link href="/admin/products/new" className={button}>
-          <PlusIcon />
-          Add New Product
-        </Link>
+        {may.create && (
+          <>
+            <CreateCategoryButton tree={categoryTree} className={button}>
+              <PlusIcon />
+              Create New Category
+            </CreateCategoryButton>
+            <Link href="/admin/products/new" className={button}>
+              <PlusIcon />
+              Add New Product
+            </Link>
+          </>
+        )}
+        {may.create && (
         <button
           type="button"
           onClick={() => run("duplicate", picked)}
@@ -291,6 +305,7 @@ export default function ProductManager({ rows, stats, filters, page, pages, tota
           </svg>
           Duplicate Product{picked.length > 1 ? `s (${picked.length})` : ""}
         </button>
+        )}
       </div>
 
       <div className="px-4 pt-7 pb-12 sm:px-6 lg:px-9">
@@ -395,7 +410,7 @@ export default function ProductManager({ rows, stats, filters, page, pages, tota
                         <td className="py-5 pr-3">{stockStatus(p.stock)}</td>
                         <td className="py-5 pr-3">{dateLabel(p.createdAt)}</td>
                         <td className="py-5 pr-3">
-                          <RowMenu product={p} onAction={run} />
+                          <RowMenu product={p} onAction={run} may={may} />
                         </td>
                       </tr>
                     );

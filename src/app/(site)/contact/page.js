@@ -1,5 +1,6 @@
 import PageIntro from "@/components/ui/PageIntro";
 import ContactForm from "@/components/ContactForm";
+import ContactEmailLink from "@/components/ContactEmailLink";
 import { contactEmails, phoneLines, tradingHours } from "@/data/contact";
 
 export const metadata = { title: "Contact Us" };
@@ -10,19 +11,9 @@ export default function ContactPage() {
   return (
     <div className="bg-white px-4 pt-6 pb-20 text-ink sm:px-8 sm:pt-10 lg:px-12 xl:px-16">
       <PageIntro crumbs={[{ label: "Home", href: "/" }, { label: "Contact Us", href: "/contact" }]} title="Contact Us">
-        We&apos;d love to hear from you! Share your feedback by contacting{" "}
-        <a href={`mailto:${contactEmails.manager}`} className={mail}>
-          {contactEmails.manager}
-        </a>
-        . For any sales-related inquiries, email us at{" "}
-        <a href={`mailto:${contactEmails.sales}`} className={mail}>
-          {contactEmails.sales}
-        </a>
-        . If you have a technical query and can articulate it better in writing, please reach out to{" "}
-        <a href={`mailto:${contactEmails.support}`} className={mail}>
-          {contactEmails.support}
-        </a>
-        .
+        We&apos;d love to hear from you! Share your feedback by contacting <ContactEmailLink email={contactEmails.manager} className={mail} />. For
+        any sales-related inquiries, email us at <ContactEmailLink email={contactEmails.sales} className={mail} />. If you have a technical query
+        and can articulate it better in writing, please reach out to <ContactEmailLink email={contactEmails.support} className={mail} />.
       </PageIntro>
 
       <div className="mt-10 grid gap-12 rounded-xl bg-[#f4f4f6] px-5 py-10 sm:px-10 sm:py-12 md:grid-cols-2 md:gap-16 lg:px-14">
@@ -51,7 +42,7 @@ export default function ContactPage() {
           </ul>
         </section>
 
-        <section aria-labelledby="touch-title">
+        <section id="get-in-touch" aria-labelledby="touch-title" className="scroll-mt-24">
           <h2 id="touch-title" className="mb-4 text-sm font-semibold text-neutral-600">
             Get in Touch
           </h2>

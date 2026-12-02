@@ -4,22 +4,26 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { adminSignOut } from "@/lib/admin/actions";
-import { permissionFor } from "@/lib/team/permissions";
+import { hasPermission, permissionFor } from "@/lib/team/permissions";
 import { rememberAdminReturn } from "./adminReturn";
 
 const NAV = [
   { href: "/admin", label: "Dashboard", icon: "grid" },
   { href: "/admin/products", label: "Products Mgt", icon: "bag" },
+  { href: "/admin/categories", label: "Category Hub", icon: "folder" },
   { href: "/admin/orders", label: "Orders", icon: "clipboard" },
   { href: "/admin/inventory", label: "Inventory Mgt", icon: "invoice" },
   { href: "/admin/team", label: "Team Mgt", icon: "team" },
+  { href: "/admin/customers", label: "Customer Mgt", icon: "customers" },
 ];
 // Top-bar title for each admin page (longest match wins).
 const TITLES = [
   ["/admin/products/new", "Product Management"],
   ["/admin/categories/new", "Add New Categories"],
   ["/admin/products", "Product Management"],
-  ["/admin/orders", "Orders"],
+  ["/admin/orders", "Order Management"],
+  ["/admin/categories", "Category Hub"],
+  ["/admin/customers", "Customer Management"],
   ["/admin/inventory", "Inventory Management"],
   ["/admin/team", "Team Management"],
   ["/admin", "Dashboard"],
@@ -76,6 +80,20 @@ function Icon({ name, className = "size-4.5" }) {
           <path d="M5.5 12.5v7h13v-7M10 19.5v-4h4v4" />
         </svg>
       );
+    case "folder":
+      return (
+        <svg {...p}>
+          <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18Z" />
+        </svg>
+      );
+    case "customers":
+      return (
+        <svg {...p}>
+          <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+          <circle cx="9" cy="10.5" r="2" />
+          <path d="M5.8 16c.4-1.6 1.7-2.5 3.2-2.5s2.8.9 3.2 2.5M14.5 10h3M14.5 13.5h3" />
+        </svg>
+      );
     case "logout":
       return (
         <svg {...p}>
@@ -114,7 +132,7 @@ function Sidebar({ pathname, onNavigate, permissions = [] }) {
       </Link>
       <nav aria-label="Admin" className="flex-1 px-3">
         <ul className="space-y-3">
-          {NAV.filter((item) => !permissionFor(item.href) || permissions.includes(permissionFor(item.href))).map((item) => {
+          {NAV.filter((item) => hasPermission(permissions, permissionFor(item.href))).map((item) => {
             const active = isActive(item.href);
             return (
               <li key={item.href}>

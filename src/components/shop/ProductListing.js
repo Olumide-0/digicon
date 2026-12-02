@@ -6,7 +6,8 @@ import ProductCard from "./ProductCard";
 import { ChevronDownIcon } from "../icons";
 import { Divider, FilterSection, Option, toggle } from "./filters";
 
-export default function ProductListing({ products, initialCategory = null, initialBrands = [] }) {
+// `heading` names the page when it lists one category (e.g. "AirPods") instead of "All Collections".
+export default function ProductListing({ products, initialCategory = null, initialBrands = [], heading = null }) {
   const [category, setCategory] = useState(initialCategory);
   const [brands, setBrands] = useState(initialBrands);
   const [colors, setColors] = useState([]);
@@ -162,7 +163,7 @@ export default function ProductListing({ products, initialCategory = null, initi
       {/* Results */}
       <section aria-labelledby="listing-title" className="min-w-0">
         <h1 id="listing-title" className="text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem]">
-          {title} Collections
+          {heading && !category ? heading : `${title} Collections`}
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-neutral-500">
           We&apos;re showcasing African digital innovation across multiple industries, providing

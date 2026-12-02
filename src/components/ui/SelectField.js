@@ -176,7 +176,7 @@ export default function SelectField({ name, label, value, onChange, onBlur, opti
           const isActive = i === active;
           return (
             <li
-              key={o.value}
+              key={`${o.value ?? ""}-${i}`}
               id={`${listId}-${i}`}
               data-index={i}
               role="option"

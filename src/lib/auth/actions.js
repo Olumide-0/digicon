@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import {
   createPasswordResetToken,
   createUser,
+  updateUser,
   findUserByEmail,
   resetPasswordWithToken,
   verifyPassword,
 } from "./users";
 import { createSession, deleteSession } from "./session";
-import { sendPasswordResetEmail } from "../email";
+import { after } from "next/server";
+import { describeDevice, sendPasswordResetEmail, sendSignInAlertEmail, sendWelcomeEmail, siteUrl } from "../email";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^\+?[0-9\s-]{10,17}$/;
@@ -45,7 +47,10 @@ export async function signUp(_prev, formData) {
   const user = await createUser({ ...values, password });
   if (!user) return { errors: { email: "An account with this email already exists" }, values };
 
+  await updateUser(user.id, { lastLoginAt: new Date().toISOString() });
   await createSession(user.id, true);
+  // Sent after the page has answered, so the customer never waits for the email.
+  after(() => sendWelcomeEmail(user.email, user.firstName));
   redirect(safeNext(field(formData, "next")));
 }
 
@@ -62,8 +67,17 @@ export async function signIn(_prev, formData) {
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
     return { errors: { form: "Incorrect email address or password" }, values };
   }
+  // Turned off by an admin in Customer Management.
+  if (user.customerStatus === "inactive") {
+    return { errors: { form: "This account has been deactivated. Please contact us if you think this is a mistake." }, values };
+  }
 
+  const now = new Date();
+  await updateUser(user.id, { lastLoginAt: now.toISOString() });
   await createSession(user.id, remember);
+  // "Welcome back" + security notice, sent after the page has answered.
+  const device = describeDevice((await headers()).get("user-agent"));
+  after(() => sendSignInAlertEmail(user.email, user.firstName, now, device));
   redirect(safeNext(field(formData, "next")));
 }
 
@@ -81,13 +95,12 @@ export async function requestPasswordReset(_prev, formData) {
   let devLink;
   const token = await createPasswordResetToken(email);
   if (token) {
-    const h = await headers();
-    const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-    const link = `${origin}/reset-password?token=${token}`;
+    // Always the site's own address (SITE_URL), never the request's Host header, which an attacker could fake.
+    const link = `${siteUrl()}/reset-password?token=${token}`;
     const user = await findUserByEmail(email);
-    await sendPasswordResetEmail(user.email, user.firstName, link);
-    // No email service yet: show the link on the page while developing.
-    if (process.env.NODE_ENV !== "production" || process.env.SHOW_RESET_LINKS === "true") devLink = link;
+    const emailed = await sendPasswordResetEmail(user.email, user.firstName, link);
+    // Email not set up (or it failed): show the link on the page while developing.
+    if (!emailed && (process.env.NODE_ENV !== "production" || process.env.SHOW_RESET_LINKS === "true")) devLink = link;
   }
   return { sent: true, email, devLink };
 }

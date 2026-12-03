@@ -68,11 +68,14 @@ export async function saveOrder(order) {
       const taken = await db.query("SELECT 1 FROM orders WHERE id = $1", [id]);
       if (!taken.rows.length) break;
     }
+    // paymentChannel / paidAt / adminNote are only set for orders an admin creates by hand.
     const { rows } = await db.query(
-      `INSERT INTO orders (id, user_id, email, status, payment_status, delivery, subtotal, discount_code, discount_amount, delivery_fee, total)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING created_at`,
+      `INSERT INTO orders (id, user_id, email, status, payment_status, delivery, subtotal, discount_code, discount_amount, delivery_fee, total,
+         payment_channel, paid_at, admin_note)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING created_at`,
       [id, order.userId ?? null, order.email, order.status ?? "pending", order.paymentStatus ?? "pending", order.delivery,
-        order.subtotal, order.discountCode ?? null, order.discountAmount ?? 0, order.deliveryFee ?? 0, order.total]
+        order.subtotal, order.discountCode ?? null, order.discountAmount ?? 0, order.deliveryFee ?? 0, order.total,
+        order.paymentChannel ?? null, order.paidAt ?? null, order.adminNote ?? null]
     );
     for (const [position, i] of (order.items ?? []).entries()) {
       await db.query(
